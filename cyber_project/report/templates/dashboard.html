@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Secret Scanner</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0a0e1a;
+            color: #c9d1d9;
+            font-family: 'Space Grotesk', sans-serif;
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        .header {
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            border-bottom: 1px solid #30363d;
+            padding: 24px 40px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .header h1 { font-size: 22px; color: #e6edf3; font-weight: 700; }
+        .header .sub { color: #8b949e; font-size: 13px; margin-top: 3px; }
+        .badge {
+            background: #1f6feb22;
+            border: 1px solid #1f6feb;
+            color: #58a6ff;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        /* ── Main layout ── */
+        .container { max-width: 1100px; margin: 0 auto; padding: 40px 20px; }
+
+        /* ── Scan Form ── */
+        .scan-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        .scan-card h2 { color: #58a6ff; font-size: 16px; margin-bottom: 20px; }
+        .input-row { display: flex; gap: 12px; flex-wrap: wrap; }
+        input[type="text"] {
+            flex: 1;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            color: #e6edf3;
+            padding: 12px 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            min-width: 200px;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #58a6ff;
+        }
+        input[type="text"]::placeholder { color: #484f58; }
+        .btn-scan {
+            background: linear-gradient(135deg, #1f6feb, #388bfd);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            white-space: nowrap;
+        }
+        .btn-scan:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-scan:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* ── Status ── */
+        .status {
+            margin-top: 16px;
+            font-size: 13px;
+            color: #8b949e;
+            font-family: 'JetBrains Mono', monospace;
+            display: none;
+        }
+        .status.active { display: block; color: #58a6ff; }
+
+        /* ── Summary Cards ── */
+        .summary { display: flex; gap: 16px; margin-bottom: 30px; flex-wrap: wrap; }
+        .stat-card {
+            flex: 1;
+            min-width: 140px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-2px); }
+        .stat-card .num { font-size: 40px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+        .stat-card .lbl { font-size: 12px; color: #8b949e; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .total-card .num  { color: #58a6ff; }
+        .high-card .num   { color: #ff4d4d; }
+        .medium-card .num { color: #ffaa00; }
+        .low-card .num    { color: #4daaff; }
+
+        /* ── Results Table ── */
+        .results-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            overflow: hidden;
+            display: none;
+        }
+        .results-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #30363d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .results-header h2 { color: #e6edf3; font-size: 15px; }
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            background: #21262d;
+            color: #8b949e;
+            padding: 10px 16px;
+            text-align: left;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 600;
+        }
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #21262d;
+            font-size: 13px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #1c2128; }
+        .sev {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        .sev.HIGH   { background:#ff4d4d22; color:#ff4d4d; border:1px solid #ff4d4d55; }
+        .sev.MEDIUM { background:#ffaa0022; color:#ffaa00; border:1px solid #ffaa0055; }
+        .sev.LOW    { background:#4daaff22; color:#4daaff; border:1px solid #4daaff55; }
+        .match-preview {
+            color: #ff7b72;
+            background: #0d1117;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            max-width: 250px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: inline-block;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 50px;
+            color: #4dff91;
+            font-size: 16px;
+        }
+
+        /* ── Loading animation ── */
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+        .loading { animation: pulse 1.5s infinite; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>🔍 GitHub Secret Scanner</h1>
+        <div class="sub">Find leaked API keys, tokens & credentials in public repositories</div>
+    </div>
+    <span class="badge">EDUCATIONAL</span>
+</div>
+
+<div class="container">
+
+    <!-- Scan Form -->
+    <div class="scan-card">
+        <h2>🎯 Enter Target Repository</h2>
+        <div class="input-row">
+            <input type="text" id="repoUrl"   placeholder="https://github.com/username/repository" />
+            <input type="text" id="token"     placeholder="GitHub Token (optional but recommended)" />
+            <button class="btn-scan" onclick="startScan()">Scan Repo</button>
+        </div>
+        <div class="status" id="status">⏳ Scanning repository, please wait...</div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="summary" id="summary" style="display:none;">
+        <div class="stat-card total-card">
+            <div class="num" id="totalCount">0</div>
+            <div class="lbl">Total Found</div>
+        </div>
+        <div class="stat-card high-card">
+            <div class="num" id="highCount">0</div>
+            <div class="lbl">High Severity</div>
+        </div>
+        <div class="stat-card medium-card">
+            <div class="num" id="mediumCount">0</div>
+            <div class="lbl">Medium Severity</div>
+        </div>
+        <div class="stat-card low-card">
+            <div class="num" id="lowCount">0</div>
+            <div class="lbl">Low Severity</div>
+        </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="results-card" id="resultsCard">
+        <div class="results-header">
+            <h2>📋 Findings</h2>
+            <span style="color:#8b949e; font-size:13px;">HTML report auto-saved to /reports/</span>
+        </div>
+        <div id="tableContainer"></div>
+    </div>
+
+</div>
+
+<script>
+async function startScan() {
+    const url   = document.getElementById("repoUrl").value.trim();
+    const token = document.getElementById("token").value.trim();
+    const btn   = document.querySelector(".btn-scan");
+    const status = document.getElementById("status");
+
+    if (!url) { alert("Please enter a GitHub URL"); return; }
+
+    // Show loading state
+    btn.disabled = true;
+    btn.textContent = "Scanning...";
+    status.className = "status active loading";
+    status.textContent = "⏳ Fetching files and scanning for secrets...";
+
+    try {
+        const res  = await fetch("/scan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url, token })
+        });
+        const data = await res.json();
+
+        if (data.error) {
+            status.textContent = "❌ Error: " + data.error;
+            status.style.color = "#ff4d4d";
+            return;
+        }
+
+        // Update summary
+        document.getElementById("totalCount").textContent  = data.total;
+        document.getElementById("highCount").textContent   = data.high;
+        document.getElementById("mediumCount").textContent = data.medium;
+        document.getElementById("lowCount").textContent    = data.low;
+        document.getElementById("summary").style.display   = "flex";
+
+        // Build table
+        const card = document.getElementById("resultsCard");
+        card.style.display = "block";
+
+        if (data.findings.length === 0) {
+            document.getElementById("tableContainer").innerHTML =
+                '<div class="empty-state">✅ No secrets found in this repository!</div>';
+        } else {
+            let rows = data.findings.map(f => `
+                <tr>
+                    <td>${f.file}</td>
+                    <td>${f.type}</td>
+                    <td><span class="sev ${f.severity}">${f.severity}</span></td>
+                    <td>Line ${f.line}</td>
+                    <td><span class="match-preview">${f.match}</span></td>
+                </tr>`).join("");
+
+            document.getElementById("tableContainer").innerHTML = `
+                <table>
+                    <thead><tr>
+                        <th>File</th><th>Secret Type</th>
+                        <th>Severity</th><th>Line</th><th>Match Preview</th>
+                    </tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
+        }
+
+        status.textContent = `✅ Scan complete! Report saved to /reports/`;
+        status.style.color = "#4dff91";
+
+    } catch (err) {
+        status.textContent = "❌ Request failed: " + err.message;
+        status.style.color = "#ff4d4d";
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Scan Repo";
+    }
+}
+
+// Allow pressing Enter to scan
+document.addEventListener("keypress", e => {
+    if (e.key === "Enter") startScan();
+});
+</script>
+</body>
+</html>
